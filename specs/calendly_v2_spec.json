@@ -1,0 +1,162 @@
+{
+  "app_name": "Calendly",
+  "api_version": "v2",
+  "documentation_url": "https://developer.calendly.com/api-docs/4b402d5ab3edd-calendly-developer",
+  "llms_index_url": "https://developer.calendly.com/llms.txt",
+  "base_url": "https://api.calendly.com",
+  "allowed_domains": ["api.calendly.com", "auth.calendly.com"],
+  "authentication": {
+    "schemes": [
+      {
+        "type": "bearer_pat",
+        "name": "Personal Access Token",
+        "header": "Authorization",
+        "prefix": "Bearer",
+        "env_var": "CALENDLY_ACCESS_TOKEN",
+        "recommended_for": "Internal / private integrations and prototype testing"
+      },
+      {
+        "type": "oauth2_pkce",
+        "name": "OAuth 2.0 Authorization Code with PKCE (S256)",
+        "authorization_url": "https://auth.calendly.com/oauth/authorize",
+        "token_url": "https://auth.calendly.com/oauth/token",
+        "pkce_required": true,
+        "code_challenge_method": "S256",
+        "recommended_for": "Multi-tenant production SaaS integrations"
+      }
+    ],
+    "required_read_scopes": [
+      "users:read",
+      "organizations:read",
+      "scheduled_events:read",
+      "event_types:read"
+    ],
+    "optional_enterprise_scopes": [
+      "activity_log:read"
+    ],
+    "legacy_notes": "Legacy API v1 static API keys are unsupported on API v2."
+  },
+  "pagination": {
+    "type": "cursor_page_token",
+    "token_param": "page_token",
+    "size_param": "count",
+    "default_page_size": 20,
+    "max_page_size": 100,
+    "response_container_key": "collection",
+    "pagination_key": "pagination",
+    "next_token_field": "next_page_token",
+    "next_url_field": "next_page"
+  },
+  "rate_limits": {
+    "enforcement_scope": "per_user",
+    "tiers": {
+      "free_plan_rpm": 50,
+      "paid_plan_rpm": 500,
+      "oauth_tokens_per_minute": 8
+    },
+    "headers": {
+      "limit": "X-RateLimit-Limit",
+      "remaining": "X-RateLimit-Remaining",
+      "reset_seconds": "X-RateLimit-Reset",
+      "retry_after": "Retry-After"
+    },
+    "status_code": 429
+  },
+  "error_format": {
+    "fields": ["title", "message", "details"],
+    "status_codes": {
+      "400": "Bad Request / Invalid Argument",
+      "401": "Unauthorized / Invalid or expired Bearer token",
+      "403": "Forbidden / Missing scope, non-admin role, or Enterprise plan required",
+      "404": "Not Found",
+      "429": "Too Many Requests / Rate limit exceeded",
+      "500": "Internal Server Error"
+    }
+  },
+  "endpoints": [
+    {
+      "id": "get_current_user",
+      "name": "Get Current User",
+      "method": "GET",
+      "path": "/users/me",
+      "purpose": "Retrieve authenticated user URI and current_organization URI",
+      "required_scopes": ["users:read"],
+      "plan_requirement": "all",
+      "paginated": false,
+      "query_params": [],
+      "response_root": "resource",
+      "key_fields": ["uri", "name", "email", "current_organization", "timezone", "created_at", "updated_at"]
+    },
+    {
+      "id": "list_organization_memberships",
+      "name": "List Organization Memberships",
+      "method": "GET",
+      "path": "/organization_memberships",
+      "purpose": "Retrieve all user accounts and roles within the Calendly organization",
+      "required_scopes": ["organizations:read"],
+      "plan_requirement": "all_admin_role_for_org",
+      "paginated": true,
+      "query_params": ["organization", "user", "email", "role", "count", "page_token"],
+      "response_root": "collection",
+      "key_fields": ["uri", "role", "user.uri", "user.name", "user.email", "user.scheduling_url", "user.timezone"]
+    },
+    {
+      "id": "list_scheduled_events",
+      "name": "List Scheduled Events",
+      "method": "GET",
+      "path": "/scheduled_events",
+      "purpose": "Retrieve scheduled meetings to derive per-user hosting and scheduling activity metrics",
+      "required_scopes": ["scheduled_events:read"],
+      "plan_requirement": "all_admin_role_for_org",
+      "paginated": true,
+      "query_params": ["organization", "user", "group", "status", "min_start_time", "max_start_time", "sort", "count", "page_token"],
+      "response_root": "collection",
+      "key_fields": ["uri", "name", "status", "start_time", "end_time", "created_at", "event_memberships"]
+    },
+    {
+      "id": "list_event_types",
+      "name": "List User/Org Event Types",
+      "method": "GET",
+      "path": "/event_types",
+      "purpose": "Retrieve active scheduling links as a secondary indicator of user seat configuration",
+      "required_scopes": ["event_types:read"],
+      "plan_requirement": "all",
+      "paginated": true,
+      "query_params": ["organization", "user", "active", "admin_managed", "sort", "count", "page_token"],
+      "response_root": "collection",
+      "key_fields": ["uri", "name", "active", "kind", "slug", "updated_at"]
+    },
+    {
+      "id": "list_activity_log_entries",
+      "name": "List Activity Log Entries",
+      "method": "GET",
+      "path": "/activity_log_entries",
+      "purpose": "Retrieve organization audit activity logs (Enterprise plans only)",
+      "required_scopes": ["activity_log:read"],
+      "plan_requirement": "enterprise",
+      "paginated": true,
+      "max_page_size_override": 1000,
+      "query_params": ["organization", "actor", "min_occurred_at", "max_occurred_at", "namespace", "action", "sort", "count", "page_token"],
+      "response_root": "collection",
+      "key_fields": ["uri", "namespace", "action", "fully_qualified_name"]
+    }
+  ],
+  "usage_data_strategy": {
+    "native_last_login_supported": false,
+    "native_seat_billing_supported": false,
+    "recommended_proxy_metrics": [
+      "total_scheduled_events_hosted_per_user (via /scheduled_events event_memberships)",
+      "most_recent_event_start_time_per_user",
+      "active_event_types_count (via /event_types)",
+      "enterprise_audit_action_count (optional via /activity_log_entries if Enterprise plan)"
+    ]
+  },
+  "unsupported_or_hallucinated_endpoints": [
+    "/users",
+    "/usage",
+    "/analytics",
+    "/billing",
+    "/seats",
+    "/licenses"
+  ]
+}
